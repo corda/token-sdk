@@ -64,9 +64,9 @@ pipeline {
         }
 
         stage('Snyk Security') {
-            when {
-                expression { isReleaseTag() || isReleaseBranch() }
-            }
+//             when {
+//                 expression { isReleaseTag() || isReleaseBranch() }
+//             }
             steps {
                 script {
                     // Invoke Snyk for each Gradle sub project we wish to scan
