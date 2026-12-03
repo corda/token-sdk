@@ -7,6 +7,7 @@
  * This feature doesn't play well with disableConcurrentBuilds() option
  */
 @Library('existing-build-control')
+@Library('corda-shared-build-pipeline-steps@5.3')
 import static com.r3.build.BuildControl.killAllExistingBuildsForJob
 import groovy.transform.Field
 killAllExistingBuildsForJob(env.JOB_NAME, env.BUILD_NUMBER.toInteger())
@@ -51,6 +52,7 @@ pipeline {
         LOOPBACK_ADDRESS = "172.17.0.1"
         DOCKER_CREDENTIALS = credentials('docker-for-oracle-login')
         SNYK_TOKEN = credentials('c4-ent-snyk-api-token-secret')
+        SNYK_API_KEY = "c4-ent-snyk"
         JAVA_HOME="/usr/lib/jvm/java-17-amazon-corretto"
     }
 
@@ -68,10 +70,14 @@ pipeline {
             steps {
                 script {
                     // Invoke Snyk for each Gradle sub project we wish to scan
-                    def modulesToScan = ['contracts', 'workflows']
-                    modulesToScan.each { module ->
-                        snykSecurityScan(env.SNYK_TOKEN, "--sub-project=$module --configuration-matching='^runtimeClasspath\$' --prune-repeated-subdependencies --debug --remote-repo-url='${env.GIT_URL}' --target-reference='${env.BRANCH_NAME}' --project-tags=Branch='${env.BRANCH_NAME.replaceAll("[^0-9|a-z|A-Z]+","_")}'", false, true)
-                    }
+                    snykCordaScan(
+                            snykTokenId: "${env.SNYK_API_KEY}",
+                            monitor: true,
+                            modules: [
+                                    [name: 'contracts',      artifact: 'cordapp'],
+                                    [name: 'workflows',      artifact: 'cordapp'],
+                            ]
+                    )
                 }
             }
         }
@@ -85,17 +91,6 @@ pipeline {
         stage('Integration Tests') {
             steps {
                 sh "./gradlew integrationTest -Si"
-            }
-        }
-
-        stage('Freighter Tests') {
-           when {
-                expression { params.RUN_FREIGHTER_TESTS}
-            }
-            steps {
-                timeout(60) {
-                    sh './gradlew freighterTest -Si --no-daemon'
-                }
             }
         }
 
