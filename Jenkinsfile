@@ -9,10 +9,8 @@ pipeline {
         dockerfile {
             filename '.ci/Dockerfile'
             additionalBuildArgs "--build-arg USER=stresstester"
-            // Share the host's /tmp/snyk folder with this container (read-only, same path).
-            // The Snyk plugin used by snykCordaScan downloads the Snyk CLI to /tmp/snyk on the host,
-            // but runs it inside this container; without this mount the CLI is not found here.
-            args '-v /var/run/docker.sock:/var/run/docker.sock --group-add 999 -v /tmp/snyk:/tmp/snyk:ro'
+            // /host_tmp: the build machine's /tmp, read-only. Used by the Snyk Security stage to reach the Snyk CLI.
+            args '-v /var/run/docker.sock:/var/run/docker.sock --group-add 999 -v /tmp:/host_tmp:ro'
         }
     }
 
@@ -55,6 +53,13 @@ pipeline {
 //                 expression { isReleaseTag() || isReleaseBranch() }
 //             }
             steps {
+                // The Snyk plugin (used by snykCordaScan) downloads the Snyk CLI into /tmp/snyk on the build machine,
+                // but runs it from /tmp/snyk inside this container, where it does not exist.
+                // We do not mount /tmp/snyk directly: if that folder is missing on the build machine, Docker creates
+                // it as root when the container starts, and Jenkins then gets "access denied" installing the CLI.
+                // Instead, /host_tmp (the build machine's /tmp, see the agent args above) always exists, so Jenkins
+                // creates /tmp/snyk itself, and this link lets the container find the CLI there.
+                sh 'ln -sfn /host_tmp/snyk /tmp/snyk'
                 script {
                     // Invoke Snyk for each Gradle sub project we wish to scan
 //                     def modulesToScan = ['contracts', 'workflows']
