@@ -4,3 +4,4 @@ include 'workflows-integration-test'
 include 'modules:contracts-for-testing'
 include 'modules:selection'
 
+rootProject.name = 'token-sdk'
