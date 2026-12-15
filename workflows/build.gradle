@@ -93,7 +93,7 @@ dependencies {
     implementation "org.slf4j:slf4j-api:$slf4j_version"
     implementation "org.liquibase:liquibase-core:$liquibase_version"
     implementation "com.google.guava:guava:$guava_version"
-    implementation "org.postgresql:postgresql:$postgresql_version"
+    // No PostgreSQL driver: OwnerMigration reads PostgreSQL large objects through the JDBC Blob API, using the node's driver.
     implementation(files(selectionProject.jar.archivePath))
 
     runtimeOnly "org.iq80.snappy:snappy:$snappy_version"

@@ -110,13 +110,14 @@ class OwnerMigration : CustomSqlChange {
 fun getBytes(database: Database, resultSet: ResultSet): ByteArray {
 
 	return if (database is PostgresDatabase) {
-		val lom: org.postgresql.largeobject.LargeObjectManager =
-			(database.connection as JdbcConnection).underlyingConnection.unwrap(org.postgresql.PGConnection::class.java).largeObjectAPI
-
-		val oid = resultSet.getLong("transaction_value")
-		val loadedbject: org.postgresql.largeobject.LargeObject = lom.open(oid)
-		loadedbject.use {
-			loadedbject.inputStream.readFully()
+		// On PostgreSQL the column holds a large object (oid). The driver's ResultSet.getBlob() opens that large object
+		// through its own large-object API, so the standard JDBC Blob API reads the same bytes without the SDK depending
+		// on (and bundling) the PostgreSQL driver. The node's own driver, from its drivers directory, does the work.
+		val blob = resultSet.getBlob("transaction_value")
+		try {
+			blob.binaryStream.use { it.readFully() }
+		} finally {
+			blob.free()
 		}
 	} else {
 		resultSet.getBytes("transaction_value")
