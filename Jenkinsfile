@@ -130,6 +130,39 @@ pipeline {
             }
         }
 
+        // Temporary: also publish to the new Artifactory instance (software2) until we have switched over to it.
+        // Only the publishing goes to software2, dependencies are still resolved from software.
+        stage('Publish to Artifactory (software2)') {
+            when {
+                expression { params.DO_PUBLISH }
+                beforeAgent true
+            }
+            steps {
+                rtServer(
+                        id: 'R3-Artifactory-2',
+                        url: 'https://software2.r3.com/artifactory',
+                        credentialsId: 'artifactory-credentials-2'
+                )
+                rtGradleDeployer(
+                        id: 'deployer-2',
+                        serverId: 'R3-Artifactory-2',
+                        repo: isRelease ? 'corda-lib' : 'corda-lib-dev'
+                )
+                rtGradleRun(
+                        usesPlugin: true,
+                        useWrapper: true,
+                        switches: publishOptions,
+                        tasks: 'artifactoryPublish',
+                        deployerId: 'deployer-2',
+                        buildName: env.ARTIFACTORY_BUILD_NAME
+                )
+                rtPublishBuildInfo(
+                        serverId: 'R3-Artifactory-2',
+                        buildName: env.ARTIFACTORY_BUILD_NAME
+                )
+            }
+        }
+
     }
 
     post {
